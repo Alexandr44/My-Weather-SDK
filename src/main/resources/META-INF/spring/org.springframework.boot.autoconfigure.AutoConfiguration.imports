@@ -1,0 +1,2 @@
+com.alexandr44.weatherclient.config.WeatherClientConfig
+com.alexandr44.weatherclient.config.FeignConfig
