@@ -10,6 +10,6 @@ public class WeatherSdkProperties {
     private String url = "https://api.openweathermap.org/data/2.5";
     private String units = "metric";
     private String lang = "en";
-    private String apiKey = "a826641d471dc15cedb96e91ace89475";
+    private String apiKey;
 
 }
