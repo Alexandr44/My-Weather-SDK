@@ -22,7 +22,7 @@ public interface WeatherResponseMapper {
     default WeatherResponse.Weather mapWeatherList(final OpenWeatherResponse source) {
         final WeatherResponse.Weather targetWeather = new WeatherResponse.Weather();
         if (source.getWeather() != null && !source.getWeather().isEmpty()) {
-            final OpenWeatherResponse.Weather sourceWeather = source.getWeather().getFirst();
+            final OpenWeatherResponse.Weather sourceWeather = source.getWeather().get(0);
             targetWeather.setMain(sourceWeather.getMain());
             targetWeather.setDescription(sourceWeather.getDescription());
         }

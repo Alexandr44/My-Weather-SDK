@@ -19,9 +19,8 @@ dependencyManagement {
 }
 
 dependencies {
-    // === Core Spring (уже подтянется через BOM) ===
+    // === Core Spring ===
     implementation 'org.springframework:spring-context'
-//    implementation 'org.springframework:spring-webflux'
 
     // === JSON ===
     implementation 'com.fasterxml.jackson.core:jackson-databind'
@@ -60,11 +59,14 @@ test {
 }
 
 jar {
-    archiveBaseName.set('my-weather-sdk')
-    from {
-        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
-    }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest {
+        attributes(
+                'Implementation-Title': 'My Weather SDK',
+                'Implementation-Version': version
+        )
+    }
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
 }
 
 publishing {
