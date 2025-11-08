@@ -6,6 +6,7 @@ import com.alexandr44.weatherclient.exception.WeatherException;
 import com.alexandr44.weatherclient.mapper.WeatherResponseMapper;
 import com.alexandr44.weatherclient.openweather.OpenWeatherClient;
 import com.alexandr44.weatherclient.properties.WeatherSdkProperties;
+import com.alexandr44.weatherclient.service.WeatherCacheService;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,13 +20,20 @@ public class WeatherClientImpl implements WeatherClient {
 
     private final WeatherSdkProperties weatherSdkProperties;
     private final OpenWeatherClient openWeatherClient;
+    private final WeatherCacheService weatherCacheService;
     private final WeatherResponseMapper weatherResponseMapper;
 
     @Override
     public WeatherResponse requestWeather(String city) throws WeatherException {
 
+        final WeatherResponse weatherCachedResponse = weatherCacheService.getCached(city);
+        if (weatherCachedResponse != null) {
+            return weatherCachedResponse;
+        }
+
         final ResponseEntity<OpenWeatherResponse> responseResponseEntity;
         try {
+            log.info("Executing request to Weather API for city: {}", city);
             responseResponseEntity = openWeatherClient.getWeatherByCity(
                 city,
                 weatherSdkProperties.getApiKey(),
@@ -44,7 +52,10 @@ public class WeatherClientImpl implements WeatherClient {
             throw new WeatherException(msg);
         }
 
-        return weatherResponseMapper.toWeatherResponse(responseResponseEntity.getBody());
+        final WeatherResponse weatherResponse =
+            weatherResponseMapper.toWeatherResponse(responseResponseEntity.getBody());
+        weatherCacheService.putCached(city, weatherResponse);
+        return weatherResponse;
     }
 
 }

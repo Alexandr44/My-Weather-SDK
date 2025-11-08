@@ -5,6 +5,7 @@ import com.alexandr44.weatherclient.config.FeignConfig;
 import com.alexandr44.weatherclient.config.WeatherClientConfig;
 import com.alexandr44.weatherclient.dto.WeatherResponse;
 import com.alexandr44.weatherclient.exception.WeatherException;
+import com.alexandr44.weatherclient.openweather.OpenWeatherClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.autoconfigure.http.HttpMessageConvertersAutoConfiguration;
 import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.cloud.openfeign.FeignAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
@@ -20,11 +22,12 @@ import wiremock.org.apache.commons.io.IOUtils;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 
 @SpringBootTest(
@@ -45,6 +48,8 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
 
     @Autowired
     private WeatherClient weatherClient;
+    @SpyBean
+    private OpenWeatherClient openWeatherClient;
 
     final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -103,6 +108,38 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
             weatherException.getMessage().contains(city),
             "Error message is " + weatherException.getMessage()
         );
+    }
+
+    @Test
+    @SneakyThrows
+    void testWeatherRequestCacheSuccess() {
+        final String city = "Ufa";
+        final int requestCount = 10;
+        final List<WeatherResponse> weatherResponses = new ArrayList<>();
+
+        final String openWeatherResponseJson = readFromFile("json/OpenWeatherResponse.json");
+        final Map<String, String> params = new HashMap<>(Map.of("q", city));
+        params.putAll(COMMON_PARAMS_MAO);
+        stubGet(
+            "/weather",
+            params,
+            openWeatherResponseJson,
+            HttpStatus.OK
+        );
+
+        for (int i = 0; i < requestCount; i ++) {
+            weatherResponses.add(
+                weatherClient.requestWeather(city)
+            );
+            Thread.sleep(100);
+        }
+
+        final String expectedResponseJson = readFromFile("json/WeatherResponse.json");
+        final WeatherResponse expectedResponse = objectMapper.readValue(expectedResponseJson, WeatherResponse.class);
+        weatherResponses.forEach(weatherResponse -> assertEquals(expectedResponse, weatherResponse));
+
+        verify(openWeatherClient, times(1))
+            .getWeatherByCity(anyString(), anyString(), anyString(), anyString());
     }
 
     @SneakyThrows
