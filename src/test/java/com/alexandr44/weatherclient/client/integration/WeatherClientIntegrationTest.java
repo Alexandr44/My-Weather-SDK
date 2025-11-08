@@ -4,6 +4,7 @@ import com.alexandr44.weatherclient.client.WeatherClient;
 import com.alexandr44.weatherclient.config.FeignConfig;
 import com.alexandr44.weatherclient.config.WeatherClientConfig;
 import com.alexandr44.weatherclient.dto.WeatherResponse;
+import com.alexandr44.weatherclient.exception.WeatherException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
@@ -23,8 +24,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.*;
 
 
 @SpringBootTest(
@@ -68,12 +68,41 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
             HttpStatus.OK
         );
 
-        final WeatherResponse weatherResponse = weatherClient.requestWeather("Ufa");
+        final WeatherResponse weatherResponse = weatherClient.requestWeather(city);
 
         final String expectedResponseJson = readFromFile("json/WeatherResponse.json");
         final WeatherResponse expectedResponse = objectMapper.readValue(expectedResponseJson, WeatherResponse.class);
 
         assertEquals(expectedResponse, weatherResponse);
+    }
+
+    @Test
+    void testWeatherRequestFailed() {
+        final String city = "Ufa";
+
+        final String openWeatherResponseJson = readFromFile("json/OpenWeatherResponse.json");
+        final Map<String, String> params = new HashMap<>(Map.of("q", city));
+        params.putAll(COMMON_PARAMS_MAO);
+        stubGet(
+            "/weather",
+            params,
+            openWeatherResponseJson,
+            HttpStatus.GATEWAY_TIMEOUT
+        );
+
+        final WeatherException weatherException = assertThrows(
+            WeatherException.class,
+            () -> weatherClient.requestWeather(city)
+        );
+
+        assertTrue(
+            weatherException.getMessage().contains("got response status " + HttpStatus.GATEWAY_TIMEOUT.value()),
+            "Error message is " + weatherException.getMessage()
+        );
+        assertTrue(
+            weatherException.getMessage().contains(city),
+            "Error message is " + weatherException.getMessage()
+        );
     }
 
     @SneakyThrows
