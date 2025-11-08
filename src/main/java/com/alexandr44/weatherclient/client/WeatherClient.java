@@ -5,6 +5,6 @@ import com.alexandr44.weatherclient.exception.WeatherException;
 
 public interface WeatherClient {
 
-    WeatherResponse requestWeather(String city) throws WeatherException;
+    WeatherResponse requestWeather(final String city) throws WeatherException;
 
 }

@@ -24,7 +24,7 @@ public class WeatherClientImpl implements WeatherClient {
     private final WeatherResponseMapper weatherResponseMapper;
 
     @Override
-    public WeatherResponse requestWeather(String city) throws WeatherException {
+    public WeatherResponse requestWeather(final String city) throws WeatherException {
 
         final WeatherResponse weatherCachedResponse = weatherCacheService.getCached(city);
         if (weatherCachedResponse != null) {
