@@ -22,6 +22,7 @@ import wiremock.org.apache.commons.io.IOUtils;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -68,7 +69,7 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
         final String city = "Ufa";
 
         final String openWeatherResponseJson = readFromFile("json/OpenWeatherResponse.json");
-        final Map<String, String> params = new HashMap<>(Map.of("q", city));
+        final Map<String, String> params = new HashMap<>(Map.of("q", city.toLowerCase()));
         params.putAll(COMMON_PARAMS_MAP);
         stubGet(
             "/weather",
@@ -93,7 +94,7 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
         final String city = "Ufa";
 
         final String openWeatherResponseJson = readFromFile("json/OpenWeatherResponse.json");
-        final Map<String, String> params = new HashMap<>(Map.of("q", city));
+        final Map<String, String> params = new HashMap<>(Map.of("q", city.toLowerCase()));
         params.putAll(COMMON_PARAMS_MAP);
         stubGet(
             "/weather",
@@ -115,7 +116,7 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
             "Error message is " + weatherException.getMessage()
         );
         assertTrue(
-            weatherException.getMessage().contains(city),
+            weatherException.getMessage().contains(city.toLowerCase()),
             "Error message is " + weatherException.getMessage()
         );
     }
@@ -128,7 +129,7 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
         final List<WeatherResponse> weatherResponses = new ArrayList<>();
 
         final String openWeatherResponseJson = readFromFile("json/OpenWeatherResponse.json");
-        final Map<String, String> params = new HashMap<>(Map.of("q", city));
+        final Map<String, String> params = new HashMap<>(Map.of("q", city.toLowerCase()));
         params.putAll(COMMON_PARAMS_MAP);
         stubGet(
             "/weather",
@@ -161,7 +162,7 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
         final String city = "Ufa";
 
         final String openWeatherResponseJson = readFromFile("json/OpenWeatherResponse.json");
-        final Map<String, String> params = new HashMap<>(Map.of("q", city));
+        final Map<String, String> params = new HashMap<>(Map.of("q", city.toLowerCase()));
         params.putAll(COMMON_PARAMS_MAP);
         stubGet(
             "/weather",
@@ -207,6 +208,51 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
 
         assertNotSame(weatherClient1, weatherClient3);
         assertNotEquals(weatherClient1, weatherClient3);
+    }
+
+    @Test
+    @SneakyThrows
+    void testWeatherClientParallelRequest() {
+        final String city = "Ufa";
+        final String apiKey = "123456";
+
+        final String openWeatherResponseJson = readFromFile("json/OpenWeatherResponse.json");
+        final Map<String, String> params = new HashMap<>(Map.of("q", city.toLowerCase()));
+        params.putAll(COMMON_PARAMS_MAP);
+        stubGet(
+            "/weather",
+            params,
+            openWeatherResponseJson,
+            HttpStatus.OK
+        );
+
+        final WeatherClient weatherClient1 = weatherClientFactory.create(
+            new WeatherSdkProperties(apiKey)
+        );
+        final WeatherClient weatherClient2 = weatherClientFactory.create(
+            new WeatherSdkProperties(apiKey)
+        );
+        final CompletableFuture<WeatherResponse> future1 = CompletableFuture.supplyAsync(() -> {
+            try {
+                return weatherClient1.requestWeather(city);
+            } catch (WeatherException e) {
+                throw new RuntimeException(e);
+            }
+        });
+        final CompletableFuture<WeatherResponse> future2 = CompletableFuture.supplyAsync(() -> {
+            try {
+                return weatherClient2.requestWeather(city);
+            } catch (WeatherException e) {
+                throw new RuntimeException(e);
+            }
+        });
+        CompletableFuture.allOf(future1, future2).get();
+        final WeatherResponse weatherResponse1 = future1.get();
+        final WeatherResponse weatherResponse2 = future2.get();
+
+        assertEquals(weatherResponse1, weatherResponse2);
+        verify(openWeatherClient, times(1))
+            .getWeatherByCity(anyString(), anyString(), anyString(), anyString());
     }
 
         @SneakyThrows

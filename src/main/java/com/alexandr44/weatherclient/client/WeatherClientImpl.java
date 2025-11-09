@@ -11,9 +11,7 @@ import com.alexandr44.weatherclient.service.WeatherCacheService;
 import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 
 @Slf4j
 public class WeatherClientImpl implements WeatherClient {
@@ -24,6 +22,8 @@ public class WeatherClientImpl implements WeatherClient {
     private final WeatherSdkProperties weatherSdkProperties;
 
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+    private final ConcurrentMap<String, Object> cityLocks = new ConcurrentHashMap<>();
+
 
     public WeatherClientImpl(OpenWeatherClient openWeatherClient, WeatherCacheService weatherCacheService, WeatherResponseMapper weatherResponseMapper, WeatherSdkProperties weatherSdkProperties) {
         this.openWeatherClient = openWeatherClient;
@@ -34,16 +34,25 @@ public class WeatherClientImpl implements WeatherClient {
     }
 
     @Override
-    public WeatherResponse requestWeather(final String city) throws WeatherException {
-        final WeatherResponse weatherCachedResponse = weatherCacheService.getCached(city);
-        if (weatherCachedResponse != null) {
-            return weatherCachedResponse;
-        }
+    public WeatherResponse requestWeather(final String cityInput) throws WeatherException {
+        final String city = cityInput.toLowerCase();
 
-        final OpenWeatherResponse openWeatherResponse = callWeatherApi(city);
-        final WeatherResponse weatherResponse = weatherResponseMapper.toWeatherResponse(openWeatherResponse);
-        weatherCacheService.putCached(city, weatherResponse);
-        return weatherResponse;
+        final Object cityLock = cityLocks.computeIfAbsent(city, c -> new Object());
+        synchronized (cityLock) {
+            try {
+                final WeatherResponse weatherCachedResponse = weatherCacheService.getCached(city);
+                if (weatherCachedResponse != null) {
+                    return weatherCachedResponse;
+                }
+
+                final OpenWeatherResponse openWeatherResponse = callWeatherApi(city);
+                final WeatherResponse weatherResponse = weatherResponseMapper.toWeatherResponse(openWeatherResponse);
+                weatherCacheService.putCached(city, weatherResponse);
+                return weatherResponse;
+            } finally {
+                cityLocks.remove(city);
+            }
+        }
     }
 
     @Override
