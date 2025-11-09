@@ -2,21 +2,20 @@ package com.alexandr44.weatherclient.client.integration;
 
 import com.alexandr44.weatherclient.client.WeatherClient;
 import com.alexandr44.weatherclient.config.FeignConfig;
-import com.alexandr44.weatherclient.config.WeatherClientConfig;
 import com.alexandr44.weatherclient.dto.WeatherResponse;
+import com.alexandr44.weatherclient.dto.WeatherSdkProperties;
+import com.alexandr44.weatherclient.enums.WeatherSdkMode;
 import com.alexandr44.weatherclient.exception.WeatherException;
+import com.alexandr44.weatherclient.factory.WeatherClientFactory;
 import com.alexandr44.weatherclient.openweather.OpenWeatherClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.autoconfigure.http.HttpMessageConvertersAutoConfiguration;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.SpyBean;
-import org.springframework.cloud.openfeign.FeignAutoConfiguration;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import wiremock.org.apache.commons.io.IOUtils;
 
@@ -31,15 +30,11 @@ import static org.mockito.Mockito.verify;
 
 
 @SpringBootTest(
-    classes = {WeatherClientConfig.class, FeignConfig.class},
+    classes = {FeignConfig.class},
     properties = {
-        "weather.sdk.url=http://localhost:8080",
-        "weather.sdk.units=metric",
-        "weather.sdk.lang=en",
-        "weather.sdk.apiKey=123456",
+        "weather.sdk.url=http://localhost:8080"
     }
 )
-@Import({FeignAutoConfiguration.class, HttpMessageConvertersAutoConfiguration.class, JacksonAutoConfiguration.class})
 @EnableAutoConfiguration
 public class WeatherClientIntegrationTest extends BaseWireMockTest {
 
@@ -47,14 +42,23 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
         Map.of("appid", "123456", "units", "metric", "lang", "en");
 
     @Autowired
-    private WeatherClient weatherClient;
+    private WeatherClientFactory weatherClientFactory;
     @SpyBean
     private OpenWeatherClient openWeatherClient;
 
     final ObjectMapper objectMapper = new ObjectMapper();
 
+    @BeforeEach
+    public void before() {
+        weatherClientFactory.shutdown();
+    }
+
     @Test
     void contextLoads() {
+        assertNotNull(weatherClientFactory);
+        final WeatherClient weatherClient = weatherClientFactory.create(
+            new WeatherSdkProperties("123456")
+        );
         assertNotNull(weatherClient);
     }
 
@@ -73,6 +77,9 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
             HttpStatus.OK
         );
 
+        final WeatherClient weatherClient = weatherClientFactory.create(
+            new WeatherSdkProperties("123456")
+        );
         final WeatherResponse weatherResponse = weatherClient.requestWeather(city);
 
         final String expectedResponseJson = readFromFile("json/WeatherResponse.json");
@@ -95,6 +102,9 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
             HttpStatus.GATEWAY_TIMEOUT
         );
 
+        final WeatherClient weatherClient = weatherClientFactory.create(
+            new WeatherSdkProperties("123456")
+        );
         final WeatherException weatherException = assertThrows(
             WeatherException.class,
             () -> weatherClient.requestWeather(city)
@@ -127,7 +137,10 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
             HttpStatus.OK
         );
 
-        for (int i = 0; i < requestCount; i ++) {
+        final WeatherClient weatherClient = weatherClientFactory.create(
+            new WeatherSdkProperties("123456")
+        );
+        for (int i = 0; i < requestCount; i++) {
             weatherResponses.add(
                 weatherClient.requestWeather(city)
             );
@@ -142,7 +155,61 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
             .getWeatherByCity(anyString(), anyString(), anyString(), anyString());
     }
 
+    @Test
     @SneakyThrows
+    void testWeatherRequestPollingMode() {
+        final String city = "Ufa";
+
+        final String openWeatherResponseJson = readFromFile("json/OpenWeatherResponse.json");
+        final Map<String, String> params = new HashMap<>(Map.of("q", city));
+        params.putAll(COMMON_PARAMS_MAP);
+        stubGet(
+            "/weather",
+            params,
+            openWeatherResponseJson,
+            HttpStatus.OK
+        );
+
+        final WeatherClient weatherClient = weatherClientFactory.create(
+            new WeatherSdkProperties("123456")
+                .setMode(WeatherSdkMode.POLLING)
+                .setPollingTimeoutSec(5)
+        );
+        final WeatherResponse weatherResponse = weatherClient.requestWeather(city);
+
+        final String expectedResponseJson = readFromFile("json/WeatherResponse.json");
+        final WeatherResponse expectedResponse = objectMapper.readValue(expectedResponseJson, WeatherResponse.class);
+
+        assertEquals(expectedResponse, weatherResponse);
+
+        Thread.sleep(22_000);
+        verify(openWeatherClient, times(5))
+            .getWeatherByCity(anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    @SneakyThrows
+    void testWeatherClientTheSameObject() {
+        final String apiKey1 = "123456";
+        final String apiKey2 = "654321";
+        final WeatherClient weatherClient1 = weatherClientFactory.create(
+            new WeatherSdkProperties(apiKey1)
+        );
+        final WeatherClient weatherClient2 = weatherClientFactory.create(
+            new WeatherSdkProperties(apiKey1)
+        );
+        final WeatherClient weatherClient3 = weatherClientFactory.create(
+            new WeatherSdkProperties(apiKey2)
+        );
+
+        assertSame(weatherClient1, weatherClient2);
+        assertEquals(weatherClient1, weatherClient2);
+
+        assertNotSame(weatherClient1, weatherClient3);
+        assertNotEquals(weatherClient1, weatherClient3);
+    }
+
+        @SneakyThrows
     protected String readFromFile(final String path) {
         try (InputStream inputStream = WeatherClientIntegrationTest.class.getClassLoader().getResourceAsStream(path)) {
             return IOUtils.toString(Objects.requireNonNull(inputStream), StandardCharsets.UTF_8);

@@ -1,17 +1,20 @@
-package com.alexandr44.weatherclient.properties;
+package com.alexandr44.weatherclient.dto;
 
 import com.alexandr44.weatherclient.enums.WeatherSdkMode;
 import lombok.Data;
-import org.springframework.boot.context.properties.ConfigurationProperties;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.Accessors;
 
 @Data
-@ConfigurationProperties(prefix = "weather.sdk")
+@Accessors(chain = true)
+@RequiredArgsConstructor
 public class WeatherSdkProperties {
+
+    private final String apiKey;
 
     private String url = "https://api.openweathermap.org/data/2.5";
     private String units = "metric";
     private String lang = "en";
-    private String apiKey;
     private WeatherSdkMode mode = WeatherSdkMode.ON_DEMAND;
     private long pollingTimeoutSec = 600;
 

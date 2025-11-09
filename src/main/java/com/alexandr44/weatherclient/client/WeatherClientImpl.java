@@ -2,39 +2,35 @@ package com.alexandr44.weatherclient.client;
 
 import com.alexandr44.weatherclient.dto.OpenWeatherResponse;
 import com.alexandr44.weatherclient.dto.WeatherResponse;
+import com.alexandr44.weatherclient.dto.WeatherSdkProperties;
 import com.alexandr44.weatherclient.enums.WeatherSdkMode;
 import com.alexandr44.weatherclient.exception.WeatherException;
 import com.alexandr44.weatherclient.mapper.WeatherResponseMapper;
 import com.alexandr44.weatherclient.openweather.OpenWeatherClient;
-import com.alexandr44.weatherclient.properties.WeatherSdkProperties;
 import com.alexandr44.weatherclient.service.WeatherCacheService;
 import feign.FeignException;
-import jakarta.annotation.PostConstruct;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
-@Service
-@RequiredArgsConstructor
 public class WeatherClientImpl implements WeatherClient {
 
-    private final WeatherSdkProperties weatherSdkProperties;
     private final OpenWeatherClient openWeatherClient;
     private final WeatherCacheService weatherCacheService;
     private final WeatherResponseMapper weatherResponseMapper;
+    private final WeatherSdkProperties weatherSdkProperties;
 
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
 
-    @PostConstruct
-    public void init() {
-        if (weatherSdkProperties.getMode() == WeatherSdkMode.POLLING) {
-            startPolling();
-        }
+    public WeatherClientImpl(OpenWeatherClient openWeatherClient, WeatherCacheService weatherCacheService, WeatherResponseMapper weatherResponseMapper, WeatherSdkProperties weatherSdkProperties) {
+        this.openWeatherClient = openWeatherClient;
+        this.weatherCacheService = weatherCacheService;
+        this.weatherResponseMapper = weatherResponseMapper;
+        this.weatherSdkProperties = weatherSdkProperties;
+        init();
     }
 
     @Override
@@ -53,6 +49,12 @@ public class WeatherClientImpl implements WeatherClient {
     @Override
     public void shutdown() {
         scheduler.shutdownNow();
+    }
+
+    private void init() {
+        if (weatherSdkProperties.getMode() == WeatherSdkMode.POLLING) {
+            startPolling();
+        }
     }
 
     private OpenWeatherResponse callWeatherApi(final String city) throws WeatherException {
