@@ -43,7 +43,7 @@ import static org.mockito.Mockito.verify;
 @EnableAutoConfiguration
 public class WeatherClientIntegrationTest extends BaseWireMockTest {
 
-    private static final Map<String, String> COMMON_PARAMS_MAO =
+    private static final Map<String, String> COMMON_PARAMS_MAP =
         Map.of("appid", "123456", "units", "metric", "lang", "en");
 
     @Autowired
@@ -65,7 +65,7 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
 
         final String openWeatherResponseJson = readFromFile("json/OpenWeatherResponse.json");
         final Map<String, String> params = new HashMap<>(Map.of("q", city));
-        params.putAll(COMMON_PARAMS_MAO);
+        params.putAll(COMMON_PARAMS_MAP);
         stubGet(
             "/weather",
             params,
@@ -87,7 +87,7 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
 
         final String openWeatherResponseJson = readFromFile("json/OpenWeatherResponse.json");
         final Map<String, String> params = new HashMap<>(Map.of("q", city));
-        params.putAll(COMMON_PARAMS_MAO);
+        params.putAll(COMMON_PARAMS_MAP);
         stubGet(
             "/weather",
             params,
@@ -119,7 +119,7 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
 
         final String openWeatherResponseJson = readFromFile("json/OpenWeatherResponse.json");
         final Map<String, String> params = new HashMap<>(Map.of("q", city));
-        params.putAll(COMMON_PARAMS_MAO);
+        params.putAll(COMMON_PARAMS_MAP);
         stubGet(
             "/weather",
             params,

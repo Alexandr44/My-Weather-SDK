@@ -7,6 +7,7 @@ import com.github.benmanes.caffeine.cache.RemovalCause;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
@@ -26,11 +27,15 @@ public class WeatherCacheService {
     }
 
     public WeatherResponse getCached(final String city) {
-        return cache.getIfPresent(city.toLowerCase());
+        return cache.getIfPresent(city);
     }
 
     public void putCached(final String city, final WeatherResponse weather) {
-        cache.put(city.toLowerCase(), weather);
+        cache.put(city, weather);
+    }
+
+    public Set<String> getCachedCities() {
+        return cache.asMap().keySet();
     }
 
 }

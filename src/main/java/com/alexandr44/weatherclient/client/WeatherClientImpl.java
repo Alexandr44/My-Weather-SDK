@@ -2,16 +2,21 @@ package com.alexandr44.weatherclient.client;
 
 import com.alexandr44.weatherclient.dto.OpenWeatherResponse;
 import com.alexandr44.weatherclient.dto.WeatherResponse;
+import com.alexandr44.weatherclient.enums.WeatherSdkMode;
 import com.alexandr44.weatherclient.exception.WeatherException;
 import com.alexandr44.weatherclient.mapper.WeatherResponseMapper;
 import com.alexandr44.weatherclient.openweather.OpenWeatherClient;
 import com.alexandr44.weatherclient.properties.WeatherSdkProperties;
 import com.alexandr44.weatherclient.service.WeatherCacheService;
 import feign.FeignException;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Service
@@ -23,23 +28,42 @@ public class WeatherClientImpl implements WeatherClient {
     private final WeatherCacheService weatherCacheService;
     private final WeatherResponseMapper weatherResponseMapper;
 
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+
+    @PostConstruct
+    public void init() {
+        if (weatherSdkProperties.getMode() == WeatherSdkMode.POLLING) {
+            startPolling();
+        }
+    }
+
     @Override
     public WeatherResponse requestWeather(final String city) throws WeatherException {
-
         final WeatherResponse weatherCachedResponse = weatherCacheService.getCached(city);
         if (weatherCachedResponse != null) {
             return weatherCachedResponse;
         }
 
-        final ResponseEntity<OpenWeatherResponse> responseResponseEntity;
+        final OpenWeatherResponse openWeatherResponse = callWeatherApi(city);
+        final WeatherResponse weatherResponse = weatherResponseMapper.toWeatherResponse(openWeatherResponse);
+        weatherCacheService.putCached(city, weatherResponse);
+        return weatherResponse;
+    }
+
+    @Override
+    public void shutdown() {
+        scheduler.shutdownNow();
+    }
+
+    private OpenWeatherResponse callWeatherApi(final String city) throws WeatherException {
         try {
             log.info("Executing request to Weather API for city: {}", city);
-            responseResponseEntity = openWeatherClient.getWeatherByCity(
+            return openWeatherClient.getWeatherByCity(
                 city,
                 weatherSdkProperties.getApiKey(),
                 weatherSdkProperties.getUnits(),
                 weatherSdkProperties.getLang()
-            );
+            ).getBody();
         } catch (FeignException ex) {
             final String msg = String.format(
                 "Failed while requesting weather for city '%s', got response status %s and reason %s",
@@ -51,11 +75,19 @@ public class WeatherClientImpl implements WeatherClient {
             log.warn(msg, ex);
             throw new WeatherException(msg);
         }
+    }
 
-        final WeatherResponse weatherResponse =
-            weatherResponseMapper.toWeatherResponse(responseResponseEntity.getBody());
-        weatherCacheService.putCached(city, weatherResponse);
-        return weatherResponse;
+    private void startPolling() {
+        scheduler.scheduleAtFixedRate(() ->
+            weatherCacheService.getCachedCities().forEach(city -> {
+                try {
+                    final OpenWeatherResponse openWeatherResponse = callWeatherApi(city);
+                    final WeatherResponse weatherResponse = weatherResponseMapper.toWeatherResponse(openWeatherResponse);
+                    weatherCacheService.putCached(city, weatherResponse);
+                } catch (Exception e) {
+                    log.error("Failed to update city {}: reason {}", city, e.getMessage());
+                }
+            }), 0, weatherSdkProperties.getPollingTimeoutSec(), TimeUnit.SECONDS);
     }
 
 }

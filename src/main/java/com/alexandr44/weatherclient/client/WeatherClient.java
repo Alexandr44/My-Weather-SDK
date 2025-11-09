@@ -7,4 +7,6 @@ public interface WeatherClient {
 
     WeatherResponse requestWeather(final String city) throws WeatherException;
 
+    void shutdown();
+
 }
