@@ -12,6 +12,7 @@ import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
 class WeatherClientImpl implements WeatherClient {
@@ -23,6 +24,7 @@ class WeatherClientImpl implements WeatherClient {
 
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
     private final ConcurrentMap<String, Object> cityLocks = new ConcurrentHashMap<>();
+    private final AtomicBoolean deleted = new AtomicBoolean(false);
 
 
     public WeatherClientImpl(OpenWeatherClient openWeatherClient, WeatherCacheService weatherCacheService, WeatherResponseMapper weatherResponseMapper, WeatherSdkProperties weatherSdkProperties) {
@@ -35,6 +37,7 @@ class WeatherClientImpl implements WeatherClient {
 
     @Override
     public WeatherResponse requestWeather(final String cityInput) throws WeatherException {
+        checkDeleted();
         final String city = cityInput.toLowerCase();
 
         final Object cityLock = cityLocks.computeIfAbsent(city, c -> new Object());
@@ -58,11 +61,18 @@ class WeatherClientImpl implements WeatherClient {
     @Override
     public void shutdown() {
         scheduler.shutdownNow();
+        deleted.set(true);
     }
 
     private void init() {
         if (weatherSdkProperties.getMode() == WeatherSdkMode.POLLING) {
             startPolling();
+        }
+    }
+
+    private void checkDeleted() throws WeatherException {
+        if (deleted.get()) {
+            throw new WeatherException("This WeatherClient instance has been deleted.");
         }
     }
 

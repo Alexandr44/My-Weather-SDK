@@ -26,8 +26,7 @@ import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.*;
 
 
 @SpringBootTest(
@@ -51,7 +50,7 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
 
     @BeforeEach
     public void before() {
-        weatherClientFactory.shutdown();
+        weatherClientFactory.shutdownAll();
     }
 
     @Test
@@ -251,6 +250,54 @@ public class WeatherClientIntegrationTest extends BaseWireMockTest {
         final WeatherResponse weatherResponse2 = future2.get();
 
         assertEquals(weatherResponse1, weatherResponse2);
+        verify(openWeatherClient, times(1))
+            .getWeatherByCity(anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    @SneakyThrows
+    void testWeatherClientShutdown() {
+        final String city = "Ufa";
+        final String apiKey = "123456";
+        final WeatherClient weatherClient1 = weatherClientFactory.create(
+            new WeatherSdkProperties(apiKey)
+        );
+
+        weatherClientFactory.shutdown(apiKey);
+
+        final WeatherClient weatherClient2 = weatherClientFactory.create(
+            new WeatherSdkProperties(apiKey)
+        );
+
+        assertNotSame(weatherClient1, weatherClient2);
+        assertNotEquals(weatherClient1, weatherClient2);
+
+        final String openWeatherResponseJson = readFromFile("json/OpenWeatherResponse.json");
+        final Map<String, String> params = new HashMap<>(Map.of("q", city.toLowerCase()));
+        params.putAll(COMMON_PARAMS_MAP);
+        stubGet(
+            "/weather",
+            params,
+            openWeatherResponseJson,
+            HttpStatus.OK
+        );
+
+        final WeatherException weatherException = assertThrows(
+            WeatherException.class,
+            () -> weatherClient1.requestWeather(city)
+        );
+        assertTrue(
+            weatherException.getMessage().contains("has been deleted"),
+            "Error message is " + weatherException.getMessage()
+        );
+        verify(openWeatherClient, never())
+            .getWeatherByCity(anyString(), anyString(), anyString(), anyString());
+
+        final WeatherResponse weatherResponse = weatherClient2.requestWeather(city);
+        final String expectedResponseJson = readFromFile("json/WeatherResponse.json");
+        final WeatherResponse expectedResponse = objectMapper.readValue(expectedResponseJson, WeatherResponse.class);
+        assertEquals(expectedResponse, weatherResponse);
+
         verify(openWeatherClient, times(1))
             .getWeatherByCity(anyString(), anyString(), anyString(), anyString());
     }

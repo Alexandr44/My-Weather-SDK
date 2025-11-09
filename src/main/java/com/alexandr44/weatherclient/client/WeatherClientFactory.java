@@ -28,9 +28,17 @@ public class WeatherClientFactory {
         ));
     }
 
-    public void shutdown() {
+    public void shutdownAll() {
         clientMap.forEach((s, weatherClient) -> weatherClient.shutdown());
         clientMap.clear();
+    }
+
+    public void shutdown(final String apiKey) {
+        final WeatherClient weatherClient = clientMap.get(apiKey);
+        if (weatherClient != null) {
+            weatherClient.shutdown();
+            clientMap.remove(apiKey);
+        }
     }
 
 }
