@@ -6,7 +6,7 @@ import com.alexandr44.weatherclient.dto.WeatherResponse;
 import com.alexandr44.weatherclient.dto.WeatherSdkProperties;
 import com.alexandr44.weatherclient.enums.WeatherSdkMode;
 import com.alexandr44.weatherclient.exception.WeatherException;
-import com.alexandr44.weatherclient.factory.WeatherClientFactory;
+import com.alexandr44.weatherclient.client.WeatherClientFactory;
 import com.alexandr44.weatherclient.openweather.OpenWeatherClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;

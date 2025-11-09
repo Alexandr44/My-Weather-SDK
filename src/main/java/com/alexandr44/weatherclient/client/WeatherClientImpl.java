@@ -14,7 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.concurrent.*;
 
 @Slf4j
-public class WeatherClientImpl implements WeatherClient {
+class WeatherClientImpl implements WeatherClient {
 
     private final OpenWeatherClient openWeatherClient;
     private final WeatherCacheService weatherCacheService;
