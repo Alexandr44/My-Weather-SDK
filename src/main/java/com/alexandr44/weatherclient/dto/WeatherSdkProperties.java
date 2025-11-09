@@ -12,7 +12,6 @@ public class WeatherSdkProperties {
 
     private final String apiKey;
 
-    private String url = "https://api.openweathermap.org/data/2.5";
     private String units = "metric";
     private String lang = "en";
     private WeatherSdkMode mode = WeatherSdkMode.ON_DEMAND;
